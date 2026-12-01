@@ -2,3 +2,4 @@
 __pycache__/
 *.xlsx
 !scan2excel/samples/ATS_Demo_Template.xlsx
+venv/
