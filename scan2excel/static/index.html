@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan2Excel</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body { font-family: Inter, system-ui, sans-serif; background: #0b1220; }
+  .bg-mesh { background:
+      radial-gradient(60rem 40rem at 10% -10%, rgba(20,184,166,.25), transparent 60%),
+      radial-gradient(50rem 35rem at 110% 10%, rgba(249,115,22,.18), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 120%, rgba(59,130,246,.18), transparent 60%), #0b1220; }
+  .glass { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(16px); }
+  .chip[aria-pressed="true"] { background: linear-gradient(135deg,#14b8a6,#0ea5e9); color: #fff; border-color: transparent; box-shadow: 0 8px 24px -8px rgba(20,184,166,.7); }
+  .scanline { position:absolute; left:0; right:0; height:3px; background: linear-gradient(90deg,transparent,#2dd4bf,transparent);
+      box-shadow: 0 0 18px 4px rgba(45,212,191,.6); animation: scan 1.8s ease-in-out infinite; }
+  @keyframes scan { 0%{top:0} 50%{top:calc(100% - 3px)} 100%{top:0} }
+  .float { animation: float 3s ease-in-out infinite; } .float.d1{animation-delay:.4s} .float.d2{animation-delay:.8s}
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  td[contenteditable]:focus, input:focus { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+  td.unc { background: rgba(253,224,71,.25); }
+  .fade-in { animation: fade .4s ease both; } @keyframes fade { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+</style>
+</head>
+<body class="bg-mesh min-h-screen text-slate-100">
+<div class="max-w-5xl mx-auto px-4 py-8 sm:py-12">
+
+  <!-- Hero -->
+  <header class="text-center mb-8">
+    <div class="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-teal-300 glass rounded-full px-3 py-1 mb-4">
+      <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span> AI Document Reader
+    </div>
+    <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight">
+      Paper to <span class="bg-gradient-to-r from-teal-300 via-sky-300 to-orange-300 bg-clip-text text-transparent">Excel</span> in one photo
+    </h1>
+    <p class="mt-3 text-slate-300 max-w-xl mx-auto">Click a photo of any handwritten note, reading sheet or receipt (English, हिंदी, ગુજરાતી), and get a ready Excel file.</p>
+    <div class="flex justify-center items-center gap-3 sm:gap-6 mt-6 text-sm text-slate-300">
+      <div class="float glass rounded-2xl px-4 py-3">📷<div class="text-xs mt-1">Snap</div></div>
+      <span class="text-slate-500">→</span>
+      <div class="float d1 glass rounded-2xl px-4 py-3">✨<div class="text-xs mt-1">AI reads</div></div>
+      <span class="text-slate-500">→</span>
+      <div class="float d2 glass rounded-2xl px-4 py-3">📊<div class="text-xs mt-1">Excel</div></div>
+    </div>
+  </header>
+
+  <!-- Step 1: capture -->
+  <section id="captureCard" class="glass rounded-3xl p-5 sm:p-7 shadow-2xl">
+    <div class="grid md:grid-cols-2 gap-6">
+      <div>
+        <div id="drop" class="relative rounded-2xl border-2 border-dashed border-slate-500/60 hover:border-teal-400 transition min-h-[260px] flex items-center justify-center overflow-hidden cursor-pointer bg-slate-900/40">
+          <div id="dropEmpty" class="text-center p-6">
+            <div class="text-5xl mb-3">🧾</div>
+            <div class="font-semibold">Tap to take a photo</div>
+            <div class="text-sm text-slate-400">or drop an image here</div>
+          </div>
+          <img id="preview" class="hidden w-full h-full object-contain max-h-[420px]" alt="Selected photo preview">
+          <div id="scan" class="hidden absolute inset-0 bg-slate-900/30"><div class="scanline"></div></div>
+        </div>
+        <div class="flex gap-3 mt-3">
+          <label class="flex-1 text-center cursor-pointer rounded-xl py-3 font-semibold bg-white/10 hover:bg-white/20 transition">
+            📷 Camera<input id="camIn" type="file" accept="image/*" capture="environment" class="hidden">
+          </label>
+          <label class="flex-1 text-center cursor-pointer rounded-xl py-3 font-semibold bg-white/10 hover:bg-white/20 transition">
+            🖼️ Gallery<input id="galIn" type="file" accept="image/*" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <div class="flex flex-col">
+        <h2 class="font-bold text-lg mb-2">What kind of paper is it?</h2>
+        <div id="types" class="grid grid-cols-2 gap-2">
+          <button class="chip glass rounded-xl p-3 text-left transition" data-v="inspection" aria-pressed="false"><div class="text-xl">📏</div><div class="font-semibold text-sm">Inspection / Readings</div></button>
+          <button class="chip glass rounded-xl p-3 text-left transition" data-v="site_visit" aria-pressed="false"><div class="text-xl">🤝</div><div class="font-semibold text-sm">Site Visit / Sales</div></button>
+          <button class="chip glass rounded-xl p-3 text-left transition" data-v="receipt" aria-pressed="false"><div class="text-xl">📦</div><div class="font-semibold text-sm">Material / Machine</div></button>
+          <button class="chip glass rounded-xl p-3 text-left transition" data-v="auto" aria-pressed="true"><div class="text-xl">🪄</div><div class="font-semibold text-sm">Not sure (Auto)</div></button>
+        </div>
+
+        <div class="mt-5 flex items-center justify-between text-sm">
+          <span class="text-slate-400">AI engine</span>
+          <div id="engines" class="glass rounded-full p-1 flex">
+            <button class="chip rounded-full px-4 py-1.5 font-semibold" data-v="claude" aria-pressed="true">Claude</button>
+            <button class="chip rounded-full px-4 py-1.5 font-semibold" data-v="grok" aria-pressed="false">Grok</button>
+          </div>
+        </div>
+
+        <button id="go" disabled class="mt-auto w-full rounded-2xl py-4 font-bold text-lg bg-gradient-to-r from-teal-500 to-sky-500 disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition shadow-lg shadow-teal-900/40">
+          ✨ Convert to Excel
+        </button>
+        <p id="status" class="text-center text-sm text-teal-200 mt-3 h-5"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 2: result -->
+  <section id="result" class="hidden fade-in glass rounded-3xl p-5 sm:p-7 mt-6 shadow-2xl">
+    <div class="flex flex-wrap items-center gap-3 justify-between">
+      <div>
+        <input id="title" class="bg-transparent text-2xl font-bold w-full sm:w-auto rounded px-1 -mx-1" aria-label="Sheet title">
+        <div class="flex flex-wrap gap-2 mt-2 text-xs">
+          <span id="lang" class="rounded-full px-2.5 py-1 bg-sky-500/20 text-sky-200"></span>
+          <span id="dtype" class="rounded-full px-2.5 py-1 bg-orange-500/20 text-orange-200"></span>
+          <span id="uncBadge" class="hidden rounded-full px-2.5 py-1 bg-yellow-400/20 text-yellow-200">⚠ Yellow cells: please check</span>
+        </div>
+      </div>
+      <div class="text-sm text-slate-400">✏️ Tap any cell to correct it</div>
+    </div>
+
+    <div id="fields" class="grid sm:grid-cols-2 gap-3 mt-5"></div>
+
+    <div class="mt-5 overflow-x-auto rounded-2xl border border-white/10">
+      <table class="w-full text-sm">
+        <thead id="thead" class="bg-teal-700/60"></thead>
+        <tbody id="tbody" class="divide-y divide-white/5"></tbody>
+      </table>
+    </div>
+    <button id="addRow" class="mt-2 text-sm text-teal-300 hover:text-teal-200">+ Add row</button>
+
+    <details class="mt-4 text-sm text-slate-300">
+      <summary class="cursor-pointer text-slate-400">Original text &amp; notes</summary>
+      <pre id="raw" class="whitespace-pre-wrap mt-2 p-3 rounded-xl bg-slate-900/60 font-sans"></pre>
+    </details>
+
+    <div class="flex flex-col sm:flex-row gap-3 mt-6">
+      <button id="download" class="flex-1 rounded-2xl py-4 font-bold text-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 transition shadow-lg">⬇️ Download Excel</button>
+      <button id="again" class="sm:w-48 rounded-2xl py-4 font-semibold bg-white/10 hover:bg-white/20 transition">📷 Scan another</button>
+    </div>
+  </section>
+
+  <footer class="text-center text-xs text-slate-500 mt-10">Proof of concept · Photos are processed only to create your Excel file</footer>
+</div>
+
+<div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-xl px-4 py-3 bg-red-500/90 text-white shadow-xl fade-in"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let file = null, data = null;
+
+function pick(groupId) {
+  const g = $(groupId);
+  g.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    g.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  return () => g.querySelector('[aria-pressed="true"]').dataset.v;
+}
+const docType = pick('types'), engine = pick('engines');
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 5000);
+}
+
+function setFile(f) {
+  if (!f || !f.type.startsWith('image/')) return toast('Please choose a photo.');
+  file = f;
+  $('preview').src = URL.createObjectURL(f);
+  $('preview').classList.remove('hidden'); $('dropEmpty').classList.add('hidden');
+  $('go').disabled = false;
+}
+$('camIn').onchange = e => setFile(e.target.files[0]);
+$('galIn').onchange = e => setFile(e.target.files[0]);
+$('drop').onclick = () => $('camIn').click();
+$('drop').ondragover = e => e.preventDefault();
+$('drop').ondrop = e => { e.preventDefault(); setFile(e.dataTransfer.files[0]); };
+
+// Phone photos are huge; shrink to ~2000px JPEG before upload (faster + cheaper, still sharp for handwriting).
+async function shrink(f, max = 2000) {
+  const img = await createImageBitmap(f);
+  const s = Math.min(1, max / Math.max(img.width, img.height));
+  const c = Object.assign(document.createElement('canvas'), { width: img.width * s, height: img.height * s });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+}
+
+const MSGS = ['Reading handwriting…', 'Understanding numbers & units…', 'Converting ગુજરાતી / हिंदी digits…', 'Building your table…', 'Almost there…'];
+$('go').onclick = async () => {
+  $('go').disabled = true; $('scan').classList.remove('hidden');
+  let i = 0; $('status').textContent = MSGS[0];
+  const tick = setInterval(() => $('status').textContent = MSGS[++i % MSGS.length], 2200);
+  try {
+    const fd = new FormData();
+    fd.append('image', await shrink(file), 'photo.jpg');
+    fd.append('doc_type', docType()); fd.append('provider', engine());
+    const res = await fetch('/extract', { method: 'POST', body: fd });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.detail || 'Something went wrong.');
+    data = body; render();
+  } catch (e) { toast(e.message || 'Could not connect. Check your internet.'); }
+  finally { clearInterval(tick); $('status').textContent = ''; $('scan').classList.add('hidden'); $('go').disabled = false; }
+};
+
+function cell(tag, text, cls = '') {
+  const el = document.createElement(tag); el.textContent = text; el.className = cls; return el;
+}
+
+function render() {
+  $('result').classList.remove('hidden');
+  $('title').value = data.title;
+  $('lang').textContent = '🌐 ' + (data.language_detected || 'Unknown language');
+  $('dtype').textContent = data.doc_type;
+  $('raw').textContent = [data.raw_text, data.notes && '\nNotes: ' + data.notes].filter(Boolean).join('\n');
+
+  $('fields').replaceChildren(...Object.entries(data.fields).map(([k, v]) => {
+    const w = cell('label', '', 'glass rounded-xl px-3 py-2 block');
+    w.append(cell('div', k, 'text-xs text-slate-400'));
+    const inp = Object.assign(document.createElement('input'), { value: v, className: 'bg-transparent w-full font-semibold rounded' });
+    inp.oninput = () => data.fields[k] = inp.value;
+    w.append(inp); return w;
+  }));
+
+  const unc = new Set(data.uncertain_cells.map(([r, c]) => r + ',' + c));
+  $('uncBadge').classList.toggle('hidden', !unc.size);
+  const tr = document.createElement('tr');
+  data.table.columns.forEach(c => tr.append(cell('th', c, 'px-3 py-2 text-left font-semibold whitespace-nowrap')));
+  tr.append(cell('th', '', 'w-8'));
+  $('thead').replaceChildren(tr);
+
+  $('tbody').replaceChildren(...data.table.rows.map((row, r) => {
+    const tr = cell('tr', '', 'hover:bg-white/5');
+    row.forEach((v, c) => {
+      const td = cell('td', v, 'px-3 py-2 ' + (unc.has(r + ',' + c) ? 'unc' : ''));
+      if (unc.has(r + ',' + c)) td.title = 'Please check this value';
+      td.contentEditable = true;
+      td.oninput = () => data.table.rows[r][c] = td.textContent;
+      tr.append(td);
+    });
+    const del = cell('td', '✕', 'px-2 text-slate-500 hover:text-red-400 cursor-pointer');
+    del.title = 'Delete row';
+    del.onclick = () => {
+      data.table.rows.splice(r, 1);
+      data.uncertain_cells = data.uncertain_cells.filter(([x]) => x !== r).map(([x, y]) => [x > r ? x - 1 : x, y]);
+      render();
+    };
+    tr.append(del); return tr;
+  }));
+  $('result').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('title').oninput = e => data.title = e.target.value;
+$('addRow').onclick = () => {
+  if (!data.table.columns.length) data.table.columns = ['Item', 'Value'];
+  data.table.rows.push(data.table.columns.map(() => '')); render();
+};
+$('again').onclick = () => {
+  $('result').classList.add('hidden'); file = null; data = null;
+  $('preview').classList.add('hidden'); $('dropEmpty').classList.remove('hidden'); $('go').disabled = true;
+  $('camIn').value = $('galIn').value = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('download').onclick = async () => {
+  try {
+    const res = await fetch('/excel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    if (!res.ok) throw new Error();
+    const name = (res.headers.get('Content-Disposition') || '').match(/filename="(.+)"/)?.[1] || 'scan.xlsx';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch { toast('Could not create the Excel file. Please try again.'); }
+};
+</script>
+</body>
+</html>

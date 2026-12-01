@@ -1,0 +1,3 @@
+web_gujarati_handwriting.png: https://commons.wikimedia.org/wiki/File:Handwriting_gujarati.png | License: CC BY-SA 2.5 | Author: <a href="//commons.wikimedia.org/wiki/User:BernardM" title="User:BernardM">User:BernardM</a>
+web_gujarati_letter_kalapi.jpg: https://commons.wikimedia.org/wiki/File:Handwriting_of_Poet_Kalapi.jpg | License: Public domain | Author: Ramesh Shukla
+web_logbook_numbers.jpg: https://commons.wikimedia.org/wiki/File:19430911_USS_Savannah_CL-42_Turret_Two_log_book_entry.jpg | License: Public domain | Author: U.S. Navy crewman carrying out his normal duties documenting events relating to Turret 2.
